@@ -30,18 +30,23 @@ export class Room {
     const url = new URL(request.url);
     const name = url.searchParams.get("name") || "Anonymous";
     const userId = url.searchParams.get("userId");
-    
+    const isHost = this.sessions.size === 0 || (userId && userId === this.hostUserId);
+
     for (const [id, session] of this.sessions) {
-      if (userid && session.userId === userId) {
+      if (userId && session.userId === userId) {
         try { session.ws.close(1000, "Reconnecting"); } catch {}
         this.sessions.delete(id);
       }
     }
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
-    
+
     const sessionId = crypto.randomUUID();
     this.sessions.set(sessionId, { ws: server, name, userId });
+    if (isHost) {
+      this.hostSessionId = sessionId;
+      this.hostUserId = userId;
+    }
 
     this.broadcast({ type: "joined", user: name }, sessionId);
     this.broadcast({
@@ -52,6 +57,7 @@ export class Room {
     server.addEventListener("message", evt => {
       try {
         const msg = JSON.parse(evt.data);
+        if (msg?.type === "state" && sessionId !== this.hostSessionId) return;
         this.broadcast(msg, sessionId);
       } catch {}
     });
