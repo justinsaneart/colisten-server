@@ -32,7 +32,7 @@ export class Room {
     const userId = url.searchParams.get("userId");
     
     for (const [id, session] of this.sessions) {
-      if (session.userId === userId) {
+      if (userid && session.userId === userId) {
         try { session.ws.close(1000, "Reconnecting"); } catch {}
         this.sessions.delete(id);
       }
